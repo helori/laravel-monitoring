@@ -4,6 +4,7 @@ namespace Helori\LaravelMonitoring\Commands;
 
 use Helori\LaravelMonitoring\Models\Reading;
 use Helori\LaravelMonitoring\ServerMetrics;
+use Helori\LaravelMonitoring\Usage;
 use Illuminate\Console\Command;
 
 /**
@@ -48,10 +49,36 @@ class RecordCommand extends Command
             $data['postgres_max_connections'] = $postgres['max_connections'];
         }
 
+        if(config('monitoring.usage.enabled')){
+            $data += $this->usage($now, $data['cpu_cores']);
+        }
+
         Reading::create($data);
 
         Reading::where('created_at', '<', $now->copy()->subDays((int) config('monitoring.keep_days')))->delete();
 
         return self::SUCCESS;
+    }
+
+    /**
+     * What the app itself used since the previous reading: its share of the server's CPU
+     * is its CPU time over the CPU time the cores offered meanwhile
+     */
+    protected function usage($now, ?int $cores): array
+    {
+        $usage = Usage::collect($now);
+        $previous = Reading::where('created_at', '<', $now)->max('created_at');
+        $seconds = $previous ? min(600, max(60, $now->getTimestamp() - \Carbon\Carbon::parse($previous)->getTimestamp())) : 60;
+        $cpu = $usage['cpu_us'] / 1_000_000;
+
+        return [
+            'app_cpu_time' => round($cpu, 3),
+            'app_cpu_ratio' => $cores ? round(100 * $cpu / ($cores * $seconds), 2) : null,
+            'app_requests' => $usage['requests'],
+            'app_jobs' => $usage['jobs'],
+            'app_commands' => $usage['commands'],
+            'app_response_time' => $usage['requests'] ? round($usage['request_ms'] / $usage['requests'], 1) : null,
+            'app_memory_peak' => $usage['memory_peak'] ?: null,
+        ];
     }
 }

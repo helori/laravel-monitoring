@@ -20,6 +20,7 @@ class Reading extends Model
         'ram_used', 'ram_ratio',
         'disk_used', 'disk_ratio',
         'postgres_ram_used', 'postgres_ram_ratio', 'postgres_connections',
+        'app_cpu_time', 'app_cpu_ratio', 'app_requests', 'app_jobs', 'app_commands', 'app_response_time', 'app_memory_peak',
     ];
 
     protected $casts = [
@@ -39,6 +40,13 @@ class Reading extends Model
         'postgres_ram_ratio' => 'float',
         'postgres_connections' => 'integer',
         'postgres_max_connections' => 'integer',
+        'app_cpu_time' => 'float',
+        'app_cpu_ratio' => 'float',
+        'app_requests' => 'integer',
+        'app_jobs' => 'integer',
+        'app_commands' => 'integer',
+        'app_response_time' => 'float',
+        'app_memory_peak' => 'integer',
     ];
 
     public function getTable()

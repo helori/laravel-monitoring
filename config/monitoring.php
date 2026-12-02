@@ -50,6 +50,21 @@ return [
     // connections is measured once.
     'databases' => null,
 
+    // Resources used by the app itself (several apps may share a server): CPU time,
+    // memory peak and number of the HTTP requests, queued jobs and artisan commands,
+    // added up per minute in the cache and saved with each reading. The cache store
+    // must be shared by the web and console processes (not "array").
+    'usage' => [
+        'enabled' => env('MONITORING_USAGE', true),
+        // null = the default store
+        'cache_store' => env('MONITORING_USAGE_CACHE_STORE'),
+        // Long-running commands: their jobs are measured, not the command as a whole
+        'ignore_commands' => [
+            'queue:work', 'queue:listen', 'horizon', 'horizon:work', 'horizon:supervisor',
+            'schedule:work', 'octane:start', 'reverb:start', 'pulse:work', 'pulse:check',
+        ],
+    ],
+
     // Connection of a Postgres server running on this machine, to measure
     // its RAM and its connections every minute (null = disabled)
     'postgres' => env('MONITORING_POSTGRES_CONNECTION'),

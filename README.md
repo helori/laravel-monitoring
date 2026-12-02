@@ -19,6 +19,8 @@ php artisan monitoring:token   # prints MONITORING_TOKEN=…, add it to .env
 
 The commands are added to the scheduler automatically (in the background, without overlapping): the app's `schedule:run` cron must be running. To schedule them yourself, set `MONITORING_SCHEDULE=false`.
 
+After updating the package, run `php artisan migrate`: new versions may add columns.
+
 To customize what is measured:
 
 ```bash
@@ -65,7 +67,7 @@ Readings averaged by interval, with the maximum of each interval (`<metric>_max`
 | `metrics` | `cpu_ratio,cpu_usage_ratio,ram_ratio,disk_ratio` |
 | `interval` | seconds, raised to the nearest of 60, 300, 900, 1800, 3600, 10800, 21600, 43200, 86400 that keeps the series under `max_points` |
 
-Metrics: `cpu_load`, `cpu_ratio`, `cpu_usage_ratio`, `disk_wait_ratio`, `ram_used`, `ram_ratio`, `disk_used`, `disk_ratio`, `postgres_ram_used`, `postgres_ram_ratio`, `postgres_connections`.
+Metrics: `cpu_load`, `cpu_ratio`, `cpu_usage_ratio`, `disk_wait_ratio`, `ram_used`, `ram_ratio`, `disk_used`, `disk_ratio`, `postgres_ram_used`, `postgres_ram_ratio`, `postgres_connections`, `app_cpu_time`, `app_cpu_ratio`, `app_requests`, `app_jobs`, `app_commands`, `app_response_time`, `app_memory_peak`.
 
 ```json
 {"from": "…", "to": "…", "interval": 300, "metrics": ["cpu_ratio"], "points": [{"t": "2026-12-02T10:00:00+01:00", "cpu_ratio": 16.7, "cpu_ratio_max": 30}]}
@@ -81,6 +83,12 @@ Sizes of the folders and databases over a period (default: the last 30 days), th
 - `cpu_usage_ratio`: real use of the CPU, sampled over 1 second.
 - `disk_wait_ratio` (Linux only): share of the CPU time spent waiting for the disk. A high `cpu_ratio` with a low `cpu_usage_ratio` and a high `disk_wait_ratio` means the disk, not the CPU, is the bottleneck.
 - `ram_used`: total minus what is available for new allocations (reclaimable cache included).
+- `app_*`: what the app itself used since the previous reading, as opposed to the whole server that several apps may share. Each HTTP request, queued job and artisan command measures its CPU time (`getrusage`) and its memory peak; they are added up per minute in the cache and saved with the next reading.
+  - `app_cpu_time`: CPU seconds; `app_cpu_ratio`: the same as a share of what the cores offered meanwhile, comparable with `cpu_usage_ratio`.
+  - `app_requests`, `app_jobs`, `app_commands`: how many; `app_response_time`: average duration of the requests, in ms.
+  - `app_memory_peak`: the highest memory peak of a single request, job or command, in bytes. It is not the RAM the app occupies: worker processes come and go.
+  - Only what runs in PHP is counted: the database server, the web server and the programs the app launches are not. Long-running commands (`queue:work`…) are not measured as a whole, their jobs are (`usage.ignore_commands`).
+  - The cache store must be shared by the web and console processes: not `array`. Disable with `MONITORING_USAGE=false`.
 - `postgres_ram_used`: sum of the RSS of the postgres processes, minus `shared_buffers` counted once per process, plus `shared_buffers` once. Each process only maps the part of `shared_buffers` it touched, so this underestimates: it often equals `shared_buffers` alone. Read it as a lower bound.
 
 ## Tests
