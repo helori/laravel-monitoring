@@ -77,6 +77,15 @@ Metrics: `cpu_load`, `cpu_ratio`, `cpu_usage_ratio`, `disk_wait_ratio`, `ram_use
 
 Sizes of the folders and databases over a period (default: the last 30 days), the last reading of each interval.
 
+### `GET /api/monitoring/overview`
+
+What a dashboard shows of the app, in one request: everything `latest` gives, plus `series` (same parameters as `/series`; by default `cpu_ratio`, `cpu_usage_ratio`, `ram_ratio`, `disk_ratio`, `app_cpu_ratio`, `app_requests`, `app_response_time`) and `size_history` (`/sizes` over the same period).
+
+```json
+{"app": {"…": "…"}, "system": {"…": "…"}, "stale": false, "reading": {"…": "…"}, "sizes": {"…": "…"},
+ "series": {"interval": 900, "metrics": ["…"], "points": ["…"]}, "size_history": {"interval": 3600, "points": ["…"]}}
+```
+
 ## What the measures mean
 
 - `cpu_ratio`: load average over 1 minute / logical cores. 100 % = every core busy. On Linux it also counts the processes waiting for the disk.

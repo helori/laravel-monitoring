@@ -125,4 +125,27 @@ class ApiTest extends TestCase
         // 30 days by default: 720 hourly readings, the last one of every 3 hours
         $this->api('sizes')->assertJsonPath('interval', 10800)->assertJsonCount(1, 'points');
     }
+
+    public function test_overview_gives_latest_series_and_size_history_in_one_request(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-02 12:00:00', 'Europe/Paris'));
+        Reading::create(['created_at' => now()->subMinutes(5), 'cpu_ratio' => 20, 'app_requests' => 30]);
+        Reading::create(['created_at' => now()->subMinute(), 'cpu_ratio' => 40, 'app_requests' => 10]);
+        Size::create(['created_at' => now()->subHours(2), 'folders' => ['storage' => 100]]);
+        Size::create(['created_at' => now()->subHour(), 'folders' => ['storage' => 200]]);
+
+        $response = $this->api('overview', ['from' => now()->subHours(3)->toIso8601String(), 'to' => now()->toIso8601String(), 'interval' => 3600])
+            ->assertOk()
+            ->assertJsonPath('stale', false)
+            ->assertJsonPath('reading.cpu_ratio', 40)
+            ->assertJsonPath('sizes.folders.storage', 200)
+            ->assertJsonPath('series.interval', 3600)
+            ->assertJsonPath('series.points.0.cpu_ratio', 30)
+            ->assertJsonPath('series.points.0.app_requests', 20)
+            ->assertJsonCount(2, 'size_history.points')
+            ->assertJsonStructure(['app', 'system']);
+        $this->assertContains('app_cpu_ratio', $response->json('series.metrics'));
+
+        $this->api('overview', ['metrics' => 'nope'])->assertUnprocessable();
+    }
 }

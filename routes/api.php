@@ -11,4 +11,5 @@ Route::prefix(config('monitoring.api.prefix'))
         Route::get('latest', [MonitoringController::class, 'latest'])->name('latest');
         Route::get('series', [MonitoringController::class, 'series'])->name('series');
         Route::get('sizes', [MonitoringController::class, 'sizes'])->name('sizes');
+        Route::get('overview', [MonitoringController::class, 'overview'])->name('overview');
     });

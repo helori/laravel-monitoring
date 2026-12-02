@@ -43,6 +43,35 @@ class MonitoringController extends Controller
     }
 
     /**
+     * What a dashboard shows of the app, in one request: latest, plus the series of a period
+     * (same parameters as series; by default the server's ratios and what the app itself used)
+     * and the history of the sizes over the same period
+     */
+    public function overview(Request $request): JsonResponse
+    {
+        if(!$request->filled('metrics')){
+            $request->merge(['metrics' => implode(',', self::OVERVIEW_METRICS)]);
+        }
+        $series = $this->series($request);
+        if($series->getStatusCode() !== 200){
+            return $series;
+        }
+
+        return response()->json($this->latest()->getData(true) + [
+            'series' => $series->getData(true),
+            'size_history' => $this->sizes($request)->getData(true),
+        ]);
+    }
+
+    /**
+     * Default metrics of the overview
+     */
+    const OVERVIEW_METRICS = [
+        'cpu_ratio', 'cpu_usage_ratio', 'ram_ratio', 'disk_ratio',
+        'app_cpu_ratio', 'app_requests', 'app_response_time',
+    ];
+
+    /**
      * Readings of a period, averaged (and maxed) by interval:
      * ?from=…&to=…&metrics=cpu_ratio,ram_ratio&interval=300
      * Defaults: the last 24 hours, CPU / RAM / disk ratios, the smallest
