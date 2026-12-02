@@ -59,6 +59,20 @@ class ProcessesTest extends TestCase
         ], $top);
     }
 
+    public function test_the_share_of_a_database_is_found_among_the_programs(): void
+    {
+        $before = [10 => [1000, 5, 'postgres shop'], 20 => [0, 7, 'postgres blog']];
+        $after = [10 => [4000, 5, 'postgres shop'], 20 => [120, 7, 'postgres blog']];
+
+        $shares = Processes::shares($before, $after, 60, 2);
+        $this->assertSame(25.0, $shares[Processes::databaseLabel(['driver' => 'pgsql', 'database' => 'shop'])]['cpu_ratio']);
+        $this->assertSame(1.0, $shares['postgres blog']['cpu_ratio']);
+
+        // MySQL runs every database in one process: no share by database
+        $this->assertNull(Processes::databaseLabel(['driver' => 'mysql', 'database' => 'shop']));
+        $this->assertNull(Processes::databaseLabel(null));
+    }
+
     public function test_cpu_use_between_two_readings_of_the_counters(): void
     {
         // user nice system idle iowait irq softirq steal

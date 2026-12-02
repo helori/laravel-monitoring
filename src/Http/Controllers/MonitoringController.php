@@ -68,7 +68,7 @@ class MonitoringController extends Controller
      */
     const OVERVIEW_METRICS = [
         'cpu_ratio', 'cpu_usage_ratio', 'ram_ratio', 'disk_ratio',
-        'app_cpu_ratio', 'app_requests', 'app_response_time',
+        'app_cpu_ratio', 'app_requests', 'app_response_time', 'app_db_cpu_ratio', 'app_slow_requests',
     ];
 
     /**

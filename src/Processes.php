@@ -70,6 +70,28 @@ class Processes
      */
     public static function top(array $before, array $after, float $seconds, int $cores, int $limit = 8, float $minimum = 0.5): array
     {
+        return self::topOf(self::shares($before, $after, $seconds, $cores), $limit, $minimum);
+    }
+
+    /**
+     * The first programs of shares(): [{label, cpu_ratio, count}]
+     */
+    public static function topOf(array $shares, int $limit = 8, float $minimum = 0.5): array
+    {
+        return collect($shares)
+            ->map(fn($p) => ['label' => $p['label'], 'cpu_ratio' => round($p['cpu_ratio'], 1), 'count' => $p['count']])
+            ->filter(fn($p) => $p['cpu_ratio'] >= $minimum)
+            ->sortByDesc('cpu_ratio')
+            ->take($limit)
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The share of the server used by every program between two snapshots: [label => {label, cpu_ratio, count}]
+     */
+    public static function shares(array $before, array $after, float $seconds, int $cores): array
+    {
         $hertz = self::clockTicks();
         $byLabel = [];
         foreach($after as $pid => [$ticks, $start, $label]){
@@ -86,12 +108,20 @@ class Processes
 
         $capacity = $seconds * $cores * $hertz;
         return collect($byLabel)
-            ->map(fn($p) => ['label' => $p['label'], 'cpu_ratio' => round(100 * $p['ticks'] / $capacity, 1), 'count' => $p['count']])
-            ->filter(fn($p) => $p['cpu_ratio'] >= $minimum)
-            ->sortByDesc('cpu_ratio')
-            ->take($limit)
-            ->values()
+            ->map(fn($p) => ['label' => $p['label'], 'cpu_ratio' => round(100 * $p['ticks'] / $capacity, 2), 'count' => $p['count']])
             ->all();
+    }
+
+    /**
+     * The label of the processes of a Postgres database (see label()), null for another driver:
+     * MySQL runs every database in one process, its CPU cannot be split by database
+     */
+    public static function databaseLabel(?array $connection): ?string
+    {
+        if(($connection['driver'] ?? null) !== 'pgsql' || empty($connection['database'])){
+            return null;
+        }
+        return 'postgres '.$connection['database'];
     }
 
     /**

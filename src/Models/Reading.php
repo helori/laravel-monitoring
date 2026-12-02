@@ -21,6 +21,7 @@ class Reading extends Model
         'disk_used', 'disk_ratio',
         'postgres_ram_used', 'postgres_ram_ratio', 'postgres_connections',
         'app_cpu_time', 'app_cpu_ratio', 'app_requests', 'app_jobs', 'app_commands', 'app_response_time', 'app_memory_peak',
+        'app_db_cpu_ratio', 'app_slow_requests',
     ];
 
     protected $casts = [
@@ -47,6 +48,8 @@ class Reading extends Model
         'app_commands' => 'integer',
         'app_response_time' => 'float',
         'app_memory_peak' => 'integer',
+        'app_db_cpu_ratio' => 'float',
+        'app_slow_requests' => 'integer',
         'processes' => 'array',
         'long_queries' => 'array',
     ];

@@ -67,7 +67,7 @@ Readings averaged by interval, with the maximum of each interval (`<metric>_max`
 | `metrics` | `cpu_ratio,cpu_usage_ratio,ram_ratio,disk_ratio` |
 | `interval` | seconds, raised to the nearest of 60, 300, 900, 1800, 3600, 10800, 21600, 43200, 86400 that keeps the series under `max_points` |
 
-Metrics: `cpu_load`, `cpu_ratio`, `cpu_usage_ratio`, `disk_wait_ratio`, `ram_used`, `ram_ratio`, `disk_used`, `disk_ratio`, `postgres_ram_used`, `postgres_ram_ratio`, `postgres_connections`, `app_cpu_time`, `app_cpu_ratio`, `app_requests`, `app_jobs`, `app_commands`, `app_response_time`, `app_memory_peak`.
+Metrics: `cpu_load`, `cpu_ratio`, `cpu_usage_ratio`, `disk_wait_ratio`, `ram_used`, `ram_ratio`, `disk_used`, `disk_ratio`, `postgres_ram_used`, `postgres_ram_ratio`, `postgres_connections`, `app_cpu_time`, `app_cpu_ratio`, `app_requests`, `app_jobs`, `app_commands`, `app_response_time`, `app_memory_peak`, `app_db_cpu_ratio`, `app_slow_requests`.
 
 ```json
 {"from": "…", "to": "…", "interval": 300, "metrics": ["cpu_ratio"], "points": [{"t": "2026-12-02T10:00:00+01:00", "readings": 5, "cpu_ratio": 16.7, "cpu_ratio_max": 30}]}
@@ -79,7 +79,7 @@ Sizes of the folders and databases over a period (default: the last 30 days), th
 
 ### `GET /api/monitoring/overview`
 
-What a dashboard shows of the app, in one request: everything `latest` gives, plus `series` (same parameters as `/series`; by default `cpu_ratio`, `cpu_usage_ratio`, `ram_ratio`, `disk_ratio`, `app_cpu_ratio`, `app_requests`, `app_response_time`) and `size_history` (`/sizes` over the same period).
+What a dashboard shows of the app, in one request: everything `latest` gives, plus `series` (same parameters as `/series`; by default `cpu_ratio`, `cpu_usage_ratio`, `ram_ratio`, `disk_ratio`, `app_cpu_ratio`, `app_requests`, `app_response_time`, `app_db_cpu_ratio`, `app_slow_requests`) and `size_history` (`/sizes` over the same period).
 
 ```json
 {"app": {"…": "…"}, "system": {"…": "…"}, "stale": false, "reading": {"…": "…"}, "sizes": {"…": "…"},
@@ -94,9 +94,11 @@ What a dashboard shows of the app, in one request: everything `latest` gives, pl
 - `ram_used`: total minus what is available for new allocations (reclaimable cache included).
 - `app_*`: what the app itself used since the previous reading, as opposed to the whole server that several apps may share. Each HTTP request, queued job and artisan command measures its CPU time (`getrusage`) and its memory peak; they are added up per minute in the cache and saved with the next reading.
   - `app_cpu_time`: CPU seconds; `app_cpu_ratio`: the same as a share of what the cores offered meanwhile, comparable with `cpu_usage_ratio`.
-  - `app_requests`, `app_jobs`, `app_commands`: how many; `app_response_time`: average duration of the requests, in ms.
+  - `app_requests`, `app_jobs`, `app_commands`: how many; `app_response_time`: average duration of the requests, in ms, from the start of the framework to the end of the request (the database's answers included).
+  - `app_slow_requests`: requests that took `MONITORING_SLOW_MS` (1000 ms) or more: the few slow pages an average hides. A request killed before its end (PHP or web server timeout) is not counted at all: limit the duration of the queries rather than the request's.
+  - `app_db_cpu_ratio` (Linux, Postgres): the share of the server used by the processes of the app's own database since the previous reading, comparable with `app_cpu_ratio`: the CPU of its queries, which the PHP measure cannot see. Read from the `processes` snapshot, at no cost for the requests. The database of the default connection, or of `MONITORING_USAGE_DB_CONNECTION`. Null with MySQL / MariaDB (one process for every database) or without the processes.
   - `app_memory_peak`: the highest memory peak of a single request, job or command, in bytes. It is not the RAM the app occupies: worker processes come and go.
-  - Only what runs in PHP is counted: the database server, the web server and the programs the app launches are not. Long-running commands (`queue:work`…) are not measured as a whole, their jobs are (`usage.ignore_commands`).
+  - Apart from `app_db_cpu_ratio`, only what runs in PHP is counted: the database server, the web server and the programs the app launches are not. Long-running commands (`queue:work`…) are not measured as a whole, their jobs are (`usage.ignore_commands`).
   - The cache store must be shared by the web and console processes: not `array`. Disable with `MONITORING_USAGE=false`.
 - `processes` (Linux only): the programs that used the CPU of the server since the previous reading, grouped and sorted, `[{"label": "postgres mydb", "cpu_ratio": 38.3, "count": 4}, …]`. `cpu_ratio` is a share of the whole server, comparable with `cpu_usage_ratio`. Labels: `postgres <database>` (a parallel worker counts for the query it helps), `php-fpm <pool>`, `artisan <command> (<site folder>)`, otherwise the program (`mysqld`, `nginx`, `ffmpeg`…). This is what the app's own measure (`app_*`) cannot see: the database server, the programs the apps launch, the other sites of the server. Disable with `MONITORING_PROCESSES=false`.
 - `long_queries`: the queries running for more than a minute on the database server, by database, `[{"database": "mydb", "count": 7, "longest": 5940}]` (seconds). A query whose page gave up keeps running on the server and takes the CPU: such queries pile up when a slow page keeps being visited. Every database the connection's user can see (Postgres, MySQL / MariaDB), through the default connection or `MONITORING_LONG_QUERIES_CONNECTION`.

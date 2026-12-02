@@ -58,6 +58,11 @@ return [
         'enabled' => env('MONITORING_USAGE', true),
         // null = the default store
         'cache_store' => env('MONITORING_USAGE_CACHE_STORE'),
+        // A request taking this long (ms) counts as slow (app_slow_requests)
+        'slow_ms' => (int) env('MONITORING_SLOW_MS', 1000),
+        // The connection of the app's database, whose Postgres processes count in app_db_cpu_ratio
+        // (Linux, with the processes below); null = the default connection
+        'database_connection' => env('MONITORING_USAGE_DB_CONNECTION'),
         // Long-running commands: their jobs are measured, not the command as a whole
         'ignore_commands' => [
             'queue:work', 'queue:listen', 'horizon', 'horizon:work', 'horizon:supervisor',

@@ -61,6 +61,19 @@ class UsageTest extends TestCase
         $this->assertEqualsWithDelta(100 * $reading->app_cpu_time / ($reading->cpu_cores * 60), $reading->app_cpu_ratio, 0.01);
         $this->assertEqualsWithDelta(250, $reading->app_response_time, 50);
         $this->assertGreaterThan(0, $reading->app_memory_peak);
+        $this->assertSame(0, $reading->app_slow_requests);
+    }
+
+    public function test_slow_requests_are_counted(): void
+    {
+        config(['monitoring.usage.slow_ms' => 1000]);
+        Usage::record('requests', ['cpu_us' => Usage::cpuMicroseconds(), 'time' => microtime(true) - 0.2]);
+        Usage::record('requests', ['cpu_us' => Usage::cpuMicroseconds(), 'time' => microtime(true) - 1.5]);
+        Usage::record('requests', ['cpu_us' => Usage::cpuMicroseconds(), 'time' => microtime(true) - 3]);
+
+        $usage = Usage::collect(now()->addMinute()->startOfMinute());
+        $this->assertSame(3, $usage['requests']);
+        $this->assertSame(2, $usage['slow_requests']);
     }
 
     public function test_usage_can_be_disabled(): void

@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Cache;
 class Usage
 {
     // What is added up per minute
-    const FIELDS = ['requests', 'jobs', 'commands', 'cpu_us', 'request_ms', 'memory_peak'];
+    const FIELDS = ['requests', 'slow_requests', 'jobs', 'commands', 'cpu_us', 'request_ms', 'memory_peak'];
 
     /**
      * Snapshot taken at the start of a unit of work
@@ -54,7 +54,12 @@ class Usage
             self::add($store, "$key:$kind", 1, $ttl);
             self::add($store, "$key:cpu_us", $cpu, $ttl);
             if($kind === 'requests'){
-                self::add($store, "$key:request_ms", (int) round(1000 * (microtime(true) - $snapshot['time'])), $ttl);
+                $ms = (int) round(1000 * (microtime(true) - $snapshot['time']));
+                self::add($store, "$key:request_ms", $ms, $ttl);
+                // The few slow requests an average hides among the fast ones
+                if($ms >= (int) config('monitoring.usage.slow_ms', 1000)){
+                    self::add($store, "$key:slow_requests", 1, $ttl);
+                }
             }
             $memoryPeak ??= memory_get_peak_usage(true);
             if($memoryPeak > (int) $store->get("$key:memory_peak", 0)){

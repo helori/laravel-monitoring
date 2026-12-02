@@ -52,12 +52,14 @@ class RecordCommand extends Command
             $data['postgres_max_connections'] = $postgres['max_connections'];
         }
 
-        if(config('monitoring.usage.enabled')){
-            $data += $this->usage($now, $data['cpu_cores']);
+        $shares = config('monitoring.processes.enabled') && $data['cpu_cores'] ? $this->processShares($now, $data['cpu_cores']) : null;
+        if($shares !== null){
+            $data['processes'] = Processes::topOf($shares, (int) config('monitoring.processes.limit', 8));
         }
 
-        if(config('monitoring.processes.enabled') && $data['cpu_cores']){
-            $data['processes'] = $this->processes($now, $data['cpu_cores']);
+        if(config('monitoring.usage.enabled')){
+            $data += $this->usage($now, $data['cpu_cores']);
+            $data['app_db_cpu_ratio'] = $this->databaseShare($shares);
         }
 
         if(config('monitoring.long_queries.enabled')){
@@ -97,9 +99,24 @@ class RecordCommand extends Command
     }
 
     /**
-     * The programs that used the CPU since the previous reading (null the first time)
+     * The share of the server used by the processes of the app's Postgres database since the
+     * previous reading (null without the processes, or for another database server): the CPU
+     * of its queries, that the app's own measure (PHP) cannot see
      */
-    protected function processes($now, int $cores): ?array
+    protected function databaseShare(?array $shares): ?float
+    {
+        $name = config('monitoring.usage.database_connection') ?: config('database.default');
+        $label = Processes::databaseLabel(config("database.connections.$name"));
+        if($shares === null || $label === null){
+            return null;
+        }
+        return round($shares[$label]['cpu_ratio'] ?? 0, 2);
+    }
+
+    /**
+     * The share of the server used by each program since the previous reading (null the first time)
+     */
+    protected function processShares($now, int $cores): ?array
     {
         $snapshot = Processes::snapshot();
         if($snapshot === null){
@@ -113,7 +130,7 @@ class RecordCommand extends Command
         if($seconds === null || $seconds < 20 || $seconds > 900){
             return null;
         }
-        return Processes::top($previous['processes'], $snapshot, $seconds, $cores, (int) config('monitoring.processes.limit', 8));
+        return Processes::shares($previous['processes'], $snapshot, $seconds, $cores);
     }
 
     /**
@@ -134,6 +151,7 @@ class RecordCommand extends Command
             'app_jobs' => $usage['jobs'],
             'app_commands' => $usage['commands'],
             'app_response_time' => $usage['requests'] ? round($usage['request_ms'] / $usage['requests'], 1) : null,
+            'app_slow_requests' => $usage['slow_requests'],
             'app_memory_peak' => $usage['memory_peak'] ?: null,
         ];
     }
