@@ -59,7 +59,7 @@ The app, its server, the last reading and the last sizes. `stale` is true when t
 
 ### `GET /api/monitoring/series`
 
-Readings averaged by interval, with the maximum of each interval (`<metric>_max`, to see spikes).
+Readings averaged by interval, with the maximum of each interval (`<metric>_max`, to see spikes) and the number of readings it holds (`readings`, one per minute). An interval can be partial (the first one of the period, the current one, a pause of the scheduler): weight its averages by `readings` to sum or average over the period. A total per minute such as `app_requests` is `Σ app_requests × readings`.
 
 | Parameter | Default |
 |---|---|
@@ -70,7 +70,7 @@ Readings averaged by interval, with the maximum of each interval (`<metric>_max`
 Metrics: `cpu_load`, `cpu_ratio`, `cpu_usage_ratio`, `disk_wait_ratio`, `ram_used`, `ram_ratio`, `disk_used`, `disk_ratio`, `postgres_ram_used`, `postgres_ram_ratio`, `postgres_connections`, `app_cpu_time`, `app_cpu_ratio`, `app_requests`, `app_jobs`, `app_commands`, `app_response_time`, `app_memory_peak`.
 
 ```json
-{"from": "…", "to": "…", "interval": 300, "metrics": ["cpu_ratio"], "points": [{"t": "2026-12-02T10:00:00+01:00", "cpu_ratio": 16.7, "cpu_ratio_max": 30}]}
+{"from": "…", "to": "…", "interval": 300, "metrics": ["cpu_ratio"], "points": [{"t": "2026-12-02T10:00:00+01:00", "readings": 5, "cpu_ratio": 16.7, "cpu_ratio_max": 30}]}
 ```
 
 ### `GET /api/monitoring/sizes`

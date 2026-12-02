@@ -80,6 +80,9 @@ class ApiTest extends TestCase
         $this->assertEqualsWithDelta((10 * 10 + 5 * 30) / 15, $points[0]['cpu_ratio'], 0.01);
         $this->assertSame(30.0, (float) $points[0]['cpu_ratio_max']);
         $this->assertSame(19.0, (float) $points[1]['ram_ratio_max']);
+        // The second interval is partial: 10:15 → 10:19
+        $this->assertSame(15, $points[0]['readings']);
+        $this->assertSame(5, $points[1]['readings']);
     }
 
     public function test_series_interval_grows_to_keep_under_max_points(): void

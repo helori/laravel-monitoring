@@ -103,7 +103,9 @@ class MonitoringController extends Controller
         $query = Reading::query();
         $bucket = $this->bucketExpression($query->getConnection()->getDriverName(), $interval);
 
-        $selects = ["$bucket AS bucket"];
+        // readings: how many readings (minutes) the interval holds, to weight its averages:
+        // the first and the current intervals of a period are often partial
+        $selects = ["$bucket AS bucket", 'COUNT(*) AS readings'];
         foreach($metrics as $metric){
             $selects[] = "AVG($metric) AS $metric";
             $selects[] = "MAX($metric) AS {$metric}_max";
@@ -118,7 +120,7 @@ class MonitoringController extends Controller
             ->get();
 
         $points = $rows->map(function($row) use ($metrics){
-            $point = ['t' => $this->bucketToIso((int) $row->bucket)];
+            $point = ['t' => $this->bucketToIso((int) $row->bucket), 'readings' => (int) $row->readings];
             foreach($metrics as $metric){
                 // pdo_pgsql returns numbers as strings
                 $point[$metric] = $row->$metric !== null ? round((float) $row->$metric, 2) : null;
