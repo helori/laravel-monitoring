@@ -3,13 +3,16 @@
 namespace Helori\LaravelMonitoring\Commands;
 
 use Helori\LaravelMonitoring\Models\Reading;
+use Helori\LaravelMonitoring\Processes;
 use Helori\LaravelMonitoring\ServerMetrics;
 use Helori\LaravelMonitoring\Usage;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * One reading of the server (CPU, RAM, disk, Postgres), every minute from the scheduler.
- * Takes about 1 second: the CPU use is sampled over 1 second.
+ * On Linux the CPU use is the average since the previous reading, and the processes that
+ * used it are listed; elsewhere (or on the first reading) the CPU use is sampled over 1 second.
  */
 class RecordCommand extends Command
 {
@@ -21,7 +24,7 @@ class RecordCommand extends Command
     {
         $now = now();
         $cpu = ServerMetrics::cpu();
-        $usage = ServerMetrics::cpuUsage();
+        $usage = $this->cpuUsage($now);
         $ram = ServerMetrics::ram();
         $disk = ServerMetrics::disk(config('monitoring.disk') ?: storage_path());
 
@@ -53,11 +56,64 @@ class RecordCommand extends Command
             $data += $this->usage($now, $data['cpu_cores']);
         }
 
+        if(config('monitoring.processes.enabled') && $data['cpu_cores']){
+            $data['processes'] = $this->processes($now, $data['cpu_cores']);
+        }
+
+        if(config('monitoring.long_queries.enabled')){
+            $data['long_queries'] = ServerMetrics::longQueries(
+                config('monitoring.long_queries.connection'),
+                (int) config('monitoring.long_queries.seconds', 60),
+            );
+        }
+
         Reading::create($data);
 
         Reading::where('created_at', '<', $now->copy()->subDays((int) config('monitoring.keep_days')))->delete();
 
         return self::SUCCESS;
+    }
+
+    /**
+     * The CPU use since the previous reading, from the counters kept in the cache:
+     * the average of the whole minute, not of the second the reading is taken
+     * (when the apps' schedulers start together). Sampled over 1 second the first time.
+     */
+    protected function cpuUsage($now): array
+    {
+        $counters = ServerMetrics::cpuCounters();
+        if($counters === null){
+            return ServerMetrics::cpuUsage();
+        }
+        $store = Cache::store(config('monitoring.usage.cache_store'));
+        $previous = $store->get('monitoring:cpu_counters');
+        $store->put('monitoring:cpu_counters', ['t' => $now->getTimestamp(), 'counters' => $counters], 3600);
+
+        $age = $previous ? $now->getTimestamp() - $previous['t'] : null;
+        if($age === null || $age < 20 || $age > 900){
+            return ServerMetrics::cpuUsage();
+        }
+        return ServerMetrics::cpuUsageBetween($previous['counters'], $counters);
+    }
+
+    /**
+     * The programs that used the CPU since the previous reading (null the first time)
+     */
+    protected function processes($now, int $cores): ?array
+    {
+        $snapshot = Processes::snapshot();
+        if($snapshot === null){
+            return null;
+        }
+        $store = Cache::store(config('monitoring.usage.cache_store'));
+        $previous = $store->get('monitoring:processes');
+        $store->put('monitoring:processes', ['t' => microtime(true), 'processes' => $snapshot], 3600);
+
+        $seconds = $previous ? microtime(true) - $previous['t'] : null;
+        if($seconds === null || $seconds < 20 || $seconds > 900){
+            return null;
+        }
+        return Processes::top($previous['processes'], $snapshot, $seconds, $cores, (int) config('monitoring.processes.limit', 8));
     }
 
     /**

@@ -89,7 +89,7 @@ What a dashboard shows of the app, in one request: everything `latest` gives, pl
 ## What the measures mean
 
 - `cpu_ratio`: load average over 1 minute / logical cores. 100 % = every core busy. On Linux it also counts the processes waiting for the disk.
-- `cpu_usage_ratio`: real use of the CPU, sampled over 1 second.
+- `cpu_usage_ratio`: real use of the CPU. On Linux, the average since the previous reading (from the counters of `/proc/stat`, kept in the cache): the whole minute, not the second the reading is taken, when the schedulers of several apps start together. Elsewhere, and for the first reading, sampled over 1 second.
 - `disk_wait_ratio` (Linux only): share of the CPU time spent waiting for the disk. A high `cpu_ratio` with a low `cpu_usage_ratio` and a high `disk_wait_ratio` means the disk, not the CPU, is the bottleneck.
 - `ram_used`: total minus what is available for new allocations (reclaimable cache included).
 - `app_*`: what the app itself used since the previous reading, as opposed to the whole server that several apps may share. Each HTTP request, queued job and artisan command measures its CPU time (`getrusage`) and its memory peak; they are added up per minute in the cache and saved with the next reading.
@@ -98,6 +98,8 @@ What a dashboard shows of the app, in one request: everything `latest` gives, pl
   - `app_memory_peak`: the highest memory peak of a single request, job or command, in bytes. It is not the RAM the app occupies: worker processes come and go.
   - Only what runs in PHP is counted: the database server, the web server and the programs the app launches are not. Long-running commands (`queue:work`…) are not measured as a whole, their jobs are (`usage.ignore_commands`).
   - The cache store must be shared by the web and console processes: not `array`. Disable with `MONITORING_USAGE=false`.
+- `processes` (Linux only): the programs that used the CPU of the server since the previous reading, grouped and sorted, `[{"label": "postgres mydb", "cpu_ratio": 38.3, "count": 4}, …]`. `cpu_ratio` is a share of the whole server, comparable with `cpu_usage_ratio`. Labels: `postgres <database>` (a parallel worker counts for the query it helps), `php-fpm <pool>`, `artisan <command> (<site folder>)`, otherwise the program (`mysqld`, `nginx`, `ffmpeg`…). This is what the app's own measure (`app_*`) cannot see: the database server, the programs the apps launch, the other sites of the server. Disable with `MONITORING_PROCESSES=false`.
+- `long_queries`: the queries running for more than a minute on the database server, by database, `[{"database": "mydb", "count": 7, "longest": 5940}]` (seconds). A query whose page gave up keeps running on the server and takes the CPU: such queries pile up when a slow page keeps being visited. Every database the connection's user can see (Postgres, MySQL / MariaDB), through the default connection or `MONITORING_LONG_QUERIES_CONNECTION`.
 - `postgres_ram_used`: sum of the RSS of the postgres processes, minus `shared_buffers` counted once per process, plus `shared_buffers` once. Each process only maps the part of `shared_buffers` it touched, so this underestimates: it often equals `shared_buffers` alone. Read it as a lower bound.
 
 ## Tests

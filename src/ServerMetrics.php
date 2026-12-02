@@ -75,6 +75,46 @@ class ServerMetrics
     }
 
     /**
+     * Cumulated CPU counters of the server since its boot (the first line of /proc/stat), Linux only
+     *
+     * @return int[]|null
+     */
+    public static function cpuCounters(): ?array
+    {
+        if(PHP_OS_FAMILY !== 'Linux'){
+            return null;
+        }
+        $line = strtok(trim(@file_get_contents('/proc/stat') ?: ''), "\n");
+        $counters = array_map('intval', array_slice(preg_split('/\s+/', trim((string) $line)), 1));
+        return $counters ?: null;
+    }
+
+    /**
+     * Use of the CPU and wait for the disk between two readings of cpuCounters():
+     * over a whole minute, the average of the minute
+     *
+     * @return array{usage: ?float, disk_wait: ?float}
+     */
+    public static function cpuUsageBetween(array $before, array $after): array
+    {
+        $deltas = [];
+        foreach($after as $i => $value){
+            $deltas[$i] = $value - ($before[$i] ?? 0);
+        }
+        // guest and guest_nice (9th and 10th) are already counted in user and nice
+        [$user, $nice, $system, $idle, $iowait, $irq, $softirq, $steal] = array_pad($deltas, 8, 0);
+        $total = array_sum(array_slice(array_pad($deltas, 8, 0), 0, 8));
+
+        if($total <= 0){
+            return ['usage' => null, 'disk_wait' => null];
+        }
+        return [
+            'usage' => round(100 * ($user + $nice + $system + $irq + $softirq + $steal) / $total, 2),
+            'disk_wait' => round(100 * $iowait / $total, 2),
+        ];
+    }
+
+    /**
      * Real use of the CPU (computing) and wait for the disk (iowait), sampled over 1 second:
      * the counters of /proc/stat add up since the boot, a single reading says nothing.
      * The load average mixes both: knowing which one saturates tells what to upsize.
@@ -85,29 +125,9 @@ class ServerMetrics
     public static function cpuUsage(): array
     {
         if(PHP_OS_FAMILY === 'Linux'){
-            $read = function(){
-                $line = strtok(trim(@file_get_contents('/proc/stat') ?: ''), "\n");
-                return array_map('intval', array_slice(preg_split('/\s+/', trim((string) $line)), 1));
-            };
-            $before = $read();
+            $before = self::cpuCounters() ?? [];
             usleep(1_000_000);
-            $after = $read();
-
-            $deltas = [];
-            foreach($after as $i => $value){
-                $deltas[$i] = $value - ($before[$i] ?? 0);
-            }
-            // guest and guest_nice (9th and 10th) are already counted in user and nice
-            [$user, $nice, $system, $idle, $iowait, $irq, $softirq, $steal] = array_pad($deltas, 8, 0);
-            $total = array_sum(array_slice(array_pad($deltas, 8, 0), 0, 8));
-
-            if($total <= 0){
-                return ['usage' => null, 'disk_wait' => null];
-            }
-            return [
-                'usage' => round(100 * ($user + $nice + $system + $irq + $softirq + $steal) / $total, 2),
-                'disk_wait' => round(100 * $iowait / $total, 2),
-            ];
+            return self::cpuUsageBetween($before, self::cpuCounters() ?? []);
         }
 
         if(PHP_OS_FAMILY === 'Darwin'){
@@ -257,6 +277,40 @@ class ServerMetrics
         }
 
         return $result;
+    }
+
+    /**
+     * Queries running for more than $seconds on the database server behind a connection,
+     * by database: a query its page gave up on keeps running on the server and takes the CPU.
+     * Every database of the server the connection's user can see (Postgres, MySQL / MariaDB).
+     *
+     * @return array<int, array{database: ?string, count: int, longest: int}>|null
+     */
+    public static function longQueries(?string $connection, int $seconds = 60): ?array
+    {
+        try{
+            $db = DB::connection($connection);
+            $rows = match($db->getDriverName()){
+                'pgsql' => $db->select(
+                    "SELECT datname AS db, count(*) AS c, max(extract(epoch FROM now() - query_start)) AS longest
+                     FROM pg_stat_activity
+                     WHERE state = 'active' AND backend_type = 'client backend' AND pid <> pg_backend_pid()
+                       AND query_start < now() - make_interval(secs => ?)
+                     GROUP BY datname ORDER BY longest DESC", [$seconds]),
+                'mysql', 'mariadb' => $db->select(
+                    "SELECT db, count(*) AS c, max(time) AS longest
+                     FROM information_schema.processlist
+                     WHERE command = 'Query' AND time > ? AND id <> CONNECTION_ID()
+                     GROUP BY db ORDER BY longest DESC", [$seconds]),
+                default => null,
+            };
+        }catch(\Throwable $e){
+            return null;
+        }
+        if($rows === null){
+            return null;
+        }
+        return array_map(fn($r) => ['database' => $r->db, 'count' => (int) $r->c, 'longest' => (int) $r->longest], $rows);
     }
 
     /**

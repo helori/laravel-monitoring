@@ -65,6 +65,22 @@ return [
         ],
     ],
 
+    // The programs that used the CPU of the server since the previous reading, grouped
+    // ("postgres mydb", "php-fpm www", "artisan queue:work (example.com)", "ffmpeg"…), Linux only
+    'processes' => [
+        'enabled' => env('MONITORING_PROCESSES', true),
+        'limit' => 8,
+    ],
+
+    // Queries running for more than "seconds" on the database server, by database:
+    // a query its page gave up on keeps running and takes the CPU (Postgres, MySQL)
+    'long_queries' => [
+        'enabled' => env('MONITORING_LONG_QUERIES', true),
+        // null = the default connection
+        'connection' => env('MONITORING_LONG_QUERIES_CONNECTION'),
+        'seconds' => 60,
+    ],
+
     // Connection of a Postgres server running on this machine, to measure
     // its RAM and its connections every minute (null = disabled)
     'postgres' => env('MONITORING_POSTGRES_CONNECTION'),

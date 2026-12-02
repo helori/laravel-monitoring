@@ -47,6 +47,8 @@ class Reading extends Model
         'app_commands' => 'integer',
         'app_response_time' => 'float',
         'app_memory_peak' => 'integer',
+        'processes' => 'array',
+        'long_queries' => 'array',
     ];
 
     public function getTable()
