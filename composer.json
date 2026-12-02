@@ -1,0 +1,47 @@
+{
+    "name": "helori/laravel-monitoring",
+    "description": "Server monitoring for Laravel: scheduled readings of CPU, RAM, disk, folders and databases, exposed through a token-protected API",
+    "keywords": ["laravel", "monitoring", "server", "cpu", "ram", "disk"],
+    "license": "MIT",
+    "homepage": "https://github.com/helori/laravel-monitoring",
+    "authors": [
+        {
+            "name": "Helori Lanos",
+            "email": "helori@algoart.fr",
+            "homepage": "https://algoart.fr"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "illuminate/console": "^11.0|^12.0|^13.0",
+        "illuminate/database": "^11.0|^12.0|^13.0",
+        "illuminate/http": "^11.0|^12.0|^13.0",
+        "illuminate/support": "^11.0|^12.0|^13.0"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^9.0|^10.0|^11.0",
+        "phpunit/phpunit": "^11.0|^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Helori\\LaravelMonitoring\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Helori\\LaravelMonitoring\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Helori\\LaravelMonitoring\\MonitoringServiceProvider"
+            ]
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
