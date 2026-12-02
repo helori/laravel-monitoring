@@ -47,6 +47,10 @@ class CommandsTest extends TestCase
         $this->assertGreaterThanOrEqual(100_000, $size->folders['data']);
         $this->assertNull($size->folders['missing']);
         $this->assertArrayHasKey('testing', $size->databases);
+        if(\DB::connection()->getDriverName() !== 'sqlite'){
+            // SQLite in memory has no file to measure
+            $this->assertGreaterThan(0, $size->databases['testing']);
+        }
 
         unlink($folder.'/file');
         rmdir($folder);

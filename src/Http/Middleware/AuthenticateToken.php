@@ -6,7 +6,7 @@ use Closure;
 use Illuminate\Http\Request;
 
 /**
- * The control tower sends "Authorization: Bearer <MONITORING_TOKEN>".
+ * API clients send "Authorization: Bearer <MONITORING_TOKEN>".
  * Without a configured token the API doesn't exist (404).
  */
 class AuthenticateToken

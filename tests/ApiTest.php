@@ -108,6 +108,9 @@ class ApiTest extends TestCase
 
     public function test_sizes_gives_the_hourly_sizes_of_the_period(): void
     {
+        // 12:30 in Paris: 2 h and 1 h before fall in the same 3-hour bucket (09:00 → 12:00 UTC)
+        Carbon::setTestNow(Carbon::parse('2026-12-02 12:30:00', 'Europe/Paris'));
+
         Size::create(['created_at' => now()->subDays(40), 'folders' => ['storage' => 1], 'databases' => []]);
         Size::create(['created_at' => now()->subHours(2), 'folders' => ['storage' => 2], 'databases' => ['app' => 20]]);
         Size::create(['created_at' => now()->subHour(), 'folders' => ['storage' => 3], 'databases' => ['app' => 30]]);

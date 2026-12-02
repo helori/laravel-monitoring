@@ -260,7 +260,7 @@ class ServerMetrics
     }
 
     /**
-     * What the control tower shows next to the readings
+     * What the server runs, shown next to the readings
      */
     public static function system(): array
     {

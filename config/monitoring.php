@@ -58,7 +58,7 @@ return [
     |--------------------------------------------------------------------------
     | API
     |--------------------------------------------------------------------------
-    | Read by the control tower with the header "Authorization: Bearer <token>".
+    | Read by a dashboard or another service with the header "Authorization: Bearer <token>".
     | Without a token, the routes answer 404. Generate one with:
     | php artisan monitoring:token
     */

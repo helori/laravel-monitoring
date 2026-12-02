@@ -13,7 +13,7 @@ class TokenCommand extends Command
     public function handle(): int
     {
         $this->line('MONITORING_TOKEN='.bin2hex(random_bytes(32)));
-        $this->line('Add it to .env, and to the control tower for this app.', 'comment');
+        $this->line('Add it to .env, and give it to the client reading the API.', 'comment');
 
         return self::SUCCESS;
     }

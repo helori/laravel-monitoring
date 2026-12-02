@@ -1,13 +1,13 @@
 # Laravel Monitoring
 
-Server monitoring for Laravel apps, read by a control tower through an API. No UI.
+Server monitoring for Laravel apps. No UI: the readings are exposed through a token-protected JSON API, to be read by any dashboard or monitoring service.
 
 - `monitoring:record`, every minute: CPU (load, real use, disk wait), RAM, disk, and optionally the RAM and connections of a local Postgres server.
 - `monitoring:sizes`, every hour: size of chosen folders (`storage/` by default) and databases. Kept apart because measuring a big folder can take minutes.
 - Readings older than 35 days are deleted.
 - A token-protected JSON API: last reading, bucketed series, sizes.
 
-Linux and macOS. Postgres, MySQL/MariaDB and SQLite.
+Linux and macOS. The readings are stored in Postgres, MySQL/MariaDB or SQLite, and the size of a database is measured on all three. The RAM and connections of the database server are measured for Postgres only.
 
 ## Installation
 
@@ -47,8 +47,8 @@ The app, its server, the last reading and the last sizes. `stale` is true when t
 
 ```json
 {
-  "app": {"name": "France Suffrage", "env": "production", "url": "…", "timezone": "Europe/Paris"},
-  "system": {"hostname": "…", "os": "Linux 6.8.0", "php": "8.3.29", "laravel": "13.2.0"},
+  "app": {"name": "My App", "env": "production", "url": "https://example.com", "timezone": "Europe/Paris"},
+  "system": {"hostname": "web-1", "os": "Linux 6.8.0", "php": "8.3.29", "laravel": "13.2.0"},
   "stale": false,
   "reading": {"t": "2026-12-02T10:41:00+01:00", "cpu_cores": 8, "cpu_ratio": 30.5, "cpu_usage_ratio": 41.4, "disk_wait_ratio": 0.8, "ram_total": 17179869184, "ram_used": 11459977216, "ram_ratio": 66.7, "…": "…"},
   "sizes": {"t": "2026-12-02T10:00:00+01:00", "folders": {"storage": 1234}, "databases": {"pgsql": 5409107291}}
@@ -87,5 +87,11 @@ Sizes of the folders and databases over a period (default: the last 30 days), th
 
 ```bash
 composer install
-composer test
+composer test   # SQLite in memory
+
+# On a real server: an empty database, dropped and recreated by the tests
+TEST_DB_DRIVER=pgsql TEST_DB_DATABASE=packages_test TEST_DB_USERNAME=postgres composer test
+TEST_DB_DRIVER=mysql TEST_DB_DATABASE=packages_test TEST_DB_USERNAME=root composer test
 ```
+
+`TEST_DB_HOST`, `TEST_DB_PORT` and `TEST_DB_PASSWORD` are also read.
